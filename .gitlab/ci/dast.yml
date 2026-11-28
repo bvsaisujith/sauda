@@ -33,7 +33,9 @@ zap-web:
   extends: .zap
   script:
     - mkdir -p "$ZAP_WORK" dast-reports
-    - python3 tools/dast/wait_for_target.py "$DAST_WEB_URL/" --needle "Sauda" --header "content-security-policy=default-src"
+    # The tightened CSP is the build marker: the previous deployment allowed
+    # style-src 'unsafe-inline', so this needle only matches the new build.
+    - python3 tools/dast/wait_for_target.py "$DAST_WEB_URL/" --needle "Sauda" --header "content-security-policy=style-src 'self';"
     - cd "$ZAP_WORK"
     - |
       set +e
