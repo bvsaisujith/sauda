@@ -217,7 +217,9 @@ Postgres.
   and the APK without hardcoded hosts.
 - `apps/web/vercel.json` sets the build and install commands, the SPA rewrite, and the security
   headers. Vercel's project settings pin the root directory to `apps/web` and enable source
-  files outside the root directory so the workspace packages resolve.
+  files outside the root directory so the workspace packages resolve. The web CSP allows
+  scripts and styles from the app's own bundle only (no `unsafe-inline`), and
+  `access-control-allow-origin` is pinned to the dash origin instead of Vercel's `*` default.
 - CORS on the API allows the dash origin, the Vercel production alias, and the Capacitor
   origins (`https://localhost`, `capacitor://localhost`).
 - The API sends `x-content-type-options`, `x-frame-options`, a deny-all
