@@ -12,7 +12,7 @@
 #                 the custom domain once that DNS record is live.
 #   DAST_API_URL  defaults to the deployed API.
 .zap:
-  stage: dast
+  stage: security-scan
   image:
     name: ghcr.io/zaproxy/zaproxy:stable
     entrypoint: [""]

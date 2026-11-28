@@ -3,7 +3,9 @@ stages:
   - test
   - secret-detection
   - build
-  - dast
+  # "dast" is a reserved keyword: a stage with that exact name makes GitLab
+  # refuse the pipeline with "Insufficient permissions for dast_configuration".
+  - security-scan
 
 default:
   interruptible: true

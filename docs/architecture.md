@@ -232,7 +232,9 @@ The pipeline is split by concern: `.gitlab/ci/quality.yml` (lint, types, boundar
 build), `.gitlab/ci/security.yml` (Semgrep SAST and secret detection),
 `.gitlab/ci/build.yml` (APK artifact named `sauda`) and `.gitlab/ci/dast.yml` (OWASP ZAP).
 
-DAST runs on the default branch only, because it scans the deployed apps.
+DAST runs on the default branch only, because it scans the deployed apps. Its stage is
+named `security-scan` because GitLab reserves the exact stage name `dast` and rejects such a
+pipeline with `Insufficient permissions for dast_configuration keyword`.
 
 | Job | Target | Report |
 | --- | --- | --- |
