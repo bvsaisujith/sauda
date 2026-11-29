@@ -1,6 +1,6 @@
 # Sauda: Delivery Plan
 
-Status: Draft 4 | Date: 2026-11-27 | Owner: Sai Sujith
+Status: Draft 5 | Date: 2026-11-29 | Owner: Sai Sujith
 
 Two gates: a working demo on **29 November 2026** and V1 complete on **15 December 2026**.
 
@@ -63,6 +63,26 @@ GST, purchasing suggestions, repacking, credit ledgers and analytics are **not**
 - Payments, FIFO allocation, advances and reversals
 - Reports, audit, integration and security tests
 
+### Delivered for the 29 November demo (29 November 2026)
+
+Everything in the demo scope is in place:
+
+- Items, stock, parties, orders, bills, payments, dashboard and history, on migrations
+  `0004_orders_bills_payments` and `0005_agent_proposals`.
+- The LLM tool layer: `search_items`, `get_stock`, `set_item_price`, `receive_stock`, with a
+  preview → owner approval → commit flow that cannot be bypassed.
+- Groq `openai/gpt-oss-120b` through the OpenAI-compatible adapter, with `npm run llm:check` and
+  `npm run smoke:agent` as the conformance and end-to-end checks.
+- Sarvam STT in English and 22 Indian languages, and the floating mic with the approval sheet
+  on web and in the APK.
+- Deployed on Vercel (`api.sauda.thedeploymentlab.app`, `sauda-dash.vercel.app`) with Supabase
+  Postgres. Oracle remains the V1 target for a non-Vercel deployment.
+- The pipeline gates: lint, types, boundaries, tests, build, Semgrep, secret detection, the
+  `sauda` APK artifact, and ZAP on both the API and the web app.
+
+#55 (in-app voice sheet) is closed by this work. The remaining follow-up is #59, a live check of
+the 22 voice languages on a device.
+
 ### Delivered early (27 November 2026)
 
 Parties with dual roles, orders with fulfilment and stock effect, bills with payments and
@@ -76,11 +96,12 @@ repacking, and the FIFO payment allocation and advances described in `docs/payme
 | --- | --- |
 | #53 | Analytics screen (A12 / W5) |
 | #54 | Settings screen: shop profile, theme, data export (A15 / W8) |
-| #55 | In-app voice sheet and approval sheet (A13 / W7) |
+| #55 | ~~In-app voice sheet and approval sheet (A13 / W7)~~ closed 29 Nov 2026 |
 | #56 | Browser tests for the order-to-payment flow |
 | #57 | Pagination and server-side search on list routes |
 | #58 | Party statement with bills and payments in date order |
 | #59 | Live check of the 22 voice languages on a device |
+| #60 | Android background mic and system overlay (foreground service + `SYSTEM_ALERT_WINDOW`) |
 
 ### Order of work
 

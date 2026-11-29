@@ -69,7 +69,9 @@ enum PurchaseOrderStatus {
 
 enum ProposalStatus {
   PENDING
+  COMMITTING
   COMMITTED
+  FAILED
   EXPIRED
   CANCELLED
 }
@@ -451,18 +453,23 @@ model FestivalNote {
 model Proposal {
   id             String         @id @default(cuid())
   shopId         String
+  ownerId        String?
   tool           String
   args           Json
   preview        Json
   status         ProposalStatus @default(PENDING)
+  version        Int            @default(1)
   idempotencyKey String         @unique
   expiresAt      DateTime
   committedAt    DateTime?
+  cancelledAt    DateTime?
   result         Json?
+  error          String?
   source         Source         @default(TOUCH)
   createdAt      DateTime       @default(now())
 
   @@index([shopId, status, expiresAt])
+  @@index([shopId, createdAt])
 }
 
 model AuditEntry {

@@ -1,4 +1,5 @@
 import {
+  agentReplySchema,
   apiErrorSchema,
   auditListSchema,
   billDetailEnvelopeSchema,
@@ -12,9 +13,13 @@ import {
   partyListSchema,
   partySchema,
   partyWithBalanceSchema,
+  proposalEnvelopeSchema,
   sessionSchema,
   stockMovementListSchema,
   stockWriteResultSchema,
+  sttResponseSchema,
+  type AgentReply,
+  type AgentSource,
   type AuditEntryDto,
   type BillDetailDto,
   type BillDto,
@@ -33,6 +38,7 @@ import {
   type PartyType,
   type PartyUpdate,
   type PartyWithBalanceDto,
+  type ProposalDto,
   type Session,
   type StockAdjustRequest,
   type StockMovementDto,
@@ -379,6 +385,42 @@ export const api = {
       ),
       auditListSchema,
     ).then((body) => body.entries);
+  },
+
+  // Voice and agent -------------------------------------------------------
+  async transcribe(recording: {
+    base64: string;
+    mimeType: string;
+    filename: string;
+  }): Promise<string> {
+    const body = await json(
+      await send('/voice/transcribe', 'POST', recording),
+      sttResponseSchema,
+    );
+
+    return body.text;
+  },
+
+  async proposeCommand(text: string, source: AgentSource): Promise<AgentReply> {
+    return json(await send('/agent/propose', 'POST', { text, source }), agentReplySchema);
+  },
+
+  async getProposal(proposalId: string): Promise<ProposalDto> {
+    return json(await request(`/proposals/${proposalId}`), proposalEnvelopeSchema).then(
+      (body) => body.proposal,
+    );
+  },
+
+  async commitProposal(proposalId: string): Promise<ProposalDto> {
+    return json(await send(`/proposals/${proposalId}/commit`, 'POST'), proposalEnvelopeSchema).then(
+      (body) => body.proposal,
+    );
+  },
+
+  async cancelProposal(proposalId: string): Promise<ProposalDto> {
+    return json(await send(`/proposals/${proposalId}/cancel`, 'POST'), proposalEnvelopeSchema).then(
+      (body) => body.proposal,
+    );
   },
 };
 

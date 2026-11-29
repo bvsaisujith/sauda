@@ -103,11 +103,22 @@ Light and dark themes, using your palette. Font: Inter. Corner radius: 0.5rem.
 Every create, edit, delete, payment change, status change, reopen and AI approval writes a log entry (who, when, old → new). Entries are shown in each record's **History** tab and in the shop-wide **Activity Log**.
 
 ### 3.4 Voice and approval flow (floating mic)
-1. User taps the mic and speaks (English only), for example "50 kg rice arrived from Ravi traders" or "customer paid 789".
-2. Sauda shows a live transcript.
-3. Sauda shows a **preview card** of what it understood (item, quantity, party, amount, what will change).
-4. User chooses **Approve**, **Edit** or **Reject**. Sauda also reads the preview back aloud.
-5. Only after Approve does the change save, and it is logged as a voice action.
+1. User taps the floating mic and speaks in English or any of the 22 supported Indian languages,
+   for example "rice price 60 rupees" or "5 kg rice arrived at 42".
+2. Sauda shows the transcript in an editable box, so a misheard word can be fixed before it is
+   sent. Nothing goes to the model until **Ask Sauda** is tapped (a recording that ends by
+   itself sends immediately).
+3. Sauda shows a **preview card**: one plain sentence plus before → after rows, for example
+   `Sona Masoori Rice: selling price ₹50.00 → ₹60.00 per kg`.
+4. The owner chooses **Approve** or **Cancel**. Approve is the only thing that writes, and the
+   change is logged with `source = VOICE`.
+5. If the command is unclear the model asks one short question instead of guessing; the
+   transcript stays editable so the owner can correct it and ask again.
+6. Long press the mic and drag it to the X at the bottom centre to stop the voice and close the
+   sheet. The sheet also closes on its own if a recording runs to the 30-second cap.
+
+Spoken read-back and an Edit step before approval are not in the demo slice; the preview is
+read, not heard.
 
 ### 3.5 Delete behaviour (proposed)
 Delete is a soft delete: the record is hidden but kept, and the deletion is logged. A confirmation dialog appears first.
@@ -334,15 +345,18 @@ Read-only except for the AI suggestions, which follow the approval flow.
 ---
 
 ### A13. Voice sheet and approval sheet (floating mic)
-**Contents:** live transcript, preview card, Approve / Edit / Reject, spoken read-back.
 
-**Supported voice actions (v1):**
-- Stock arrived or sold ("50 kg rice arrived").
-- Create an order ("new order for Ramesh, 5 kg sugar").
-- Record a payment ("customer paid 789").
-- Ask a question ("how much rice do I have?") **(proposed)**.
+**Contents:** editable transcript, preview card (one sentence plus before → after rows),
+Approve / Cancel, and a message when the model asks a question. Spoken read-back and an Edit
+step are not in the demo slice.
 
-**Edit** opens the relevant form (order, payment or item) pre-filled with what Sauda understood.
+**Supported voice actions (demo):**
+- Change a selling price ("rice price 60 rupees").
+- Receive stock ("5 kg rice arrived at 42 rupees").
+- Ask what is in stock ("how much rice do I have?").
+
+Creating an order or recording a payment by voice is the next addition to the same tool
+registry; the mic and approval sheet do not change when those tools land.
 
 ---
 

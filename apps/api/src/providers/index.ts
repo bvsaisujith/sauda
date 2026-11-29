@@ -17,6 +17,9 @@ export const providers: ProviderFactory = {
         baseUrl: env.LLM_BASE_URL,
         apiKey: env.LLM_API_KEY,
         model: env.LLM_MODEL,
+        timeoutMs: env.LLM_TIMEOUT_MS,
+        sendToolChoice: env.LLM_SEND_TOOL_CHOICE,
+        logger: console,
       });
     }
 

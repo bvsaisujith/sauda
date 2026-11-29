@@ -18,7 +18,9 @@
     "smoke:orders": "tsx scripts/smoke-orders.ts",
     "smoke:vercel": "tsx scripts/smoke-vercel-handler.ts",
     "smoke:vercel:auth": "tsx scripts/smoke-vercel-auth.ts",
-    "mic:test": "tsx scripts/mic-test.ts"
+    "mic:test": "tsx scripts/mic-test.ts",
+    "llm:check": "tsx scripts/llm-check.ts",
+    "smoke:agent": "tsx scripts/smoke-agent.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PartyWithBalanceDto } from '@sauda/shared';
 import { useSession } from '../session/SessionProvider';
+import AgentSheet from '../components/AgentSheet';
 import DashboardScreen from './DashboardScreen';
 import OrdersScreen from './OrdersScreen';
 import OrderDetailScreen from './OrderDetailScreen';
@@ -35,6 +36,7 @@ export default function HomeScreen() {
     { type: 'customer' | 'supplier'; partyId: string; partyName: string } | undefined
   >(undefined);
   const [busy, setBusy] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const openTab = (tab: Tab) => {
     setOrderPrefill(undefined);
@@ -98,6 +100,7 @@ export default function HomeScreen() {
 
         {route.name === 'tab' && route.tab === 'home' ? (
           <DashboardScreen
+            key={`home-${refreshKey}`}
             onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
             onGoOrders={() => openTab('orders')}
           />
@@ -105,6 +108,7 @@ export default function HomeScreen() {
 
         {route.name === 'tab' && route.tab === 'orders' ? (
           <OrdersScreen
+            key={`orders-${refreshKey}`}
             {...(orderPrefill === undefined ? {} : { prefill: orderPrefill })}
             onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
             onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
@@ -113,6 +117,7 @@ export default function HomeScreen() {
 
         {route.name === 'order' ? (
           <OrderDetailScreen
+            key={`order-${route.orderId}-${refreshKey}`}
             orderId={route.orderId}
             onBack={() => openTab('orders')}
             onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
@@ -121,6 +126,7 @@ export default function HomeScreen() {
 
         {route.name === 'bill' ? (
           <BillDetailScreen
+            key={`bill-${route.billId}-${refreshKey}`}
             billId={route.billId}
             onBack={() => openTab('home')}
             onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
@@ -128,11 +134,15 @@ export default function HomeScreen() {
         ) : null}
 
         {route.name === 'tab' && route.tab === 'parties' ? (
-          <PartiesScreen onOpenParty={(partyId) => setRoute({ name: 'party', partyId })} />
+          <PartiesScreen
+            key={`parties-${refreshKey}`}
+            onOpenParty={(partyId) => setRoute({ name: 'party', partyId })}
+          />
         ) : null}
 
         {route.name === 'party' ? (
           <PartyDetailScreen
+            key={`party-${route.partyId}-${refreshKey}`}
             partyId={route.partyId}
             onBack={() => openTab('parties')}
             onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
@@ -143,16 +153,20 @@ export default function HomeScreen() {
           />
         ) : null}
 
-        {route.name === 'tab' && route.tab === 'items' ? <ItemsScreen /> : null}
+        {route.name === 'tab' && route.tab === 'items' ? (
+          <ItemsScreen key={`items-${refreshKey}`} />
+        ) : null}
 
-        {route.name === 'tab' && route.tab === 'stock' ? <StockScreen /> : null}
+        {route.name === 'tab' && route.tab === 'stock' ? (
+          <StockScreen key={`stock-${refreshKey}`} />
+        ) : null}
 
         {activeTab === 'home' ? (
           <div className={`${cardClass} space-y-2`}>
-            <h3 className="text-base font-semibold">Voice is next</h3>
+            <h3 className="text-base font-semibold">Say it, check it, save it</h3>
             <p className="text-sm text-muted-foreground">
-              English first, then 22 Indian languages. Every voice change is shown as a preview
-              and saved only after you approve it.
+              Tap the microphone to speak in English or any of 22 Indian languages. Sauda shows the
+              change as a preview and saves it only after you approve.
             </p>
             <button type="button" className={secondaryButtonClass} onClick={() => openTab('orders')}>
               Start an order
@@ -162,6 +176,8 @@ export default function HomeScreen() {
             </button>
           </div>
         ) : null}
+
+        <AgentSheet onCommitted={() => setRefreshKey((key) => key + 1)} />
       </div>
     </main>
   );

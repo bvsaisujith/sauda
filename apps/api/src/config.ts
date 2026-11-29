@@ -2,6 +2,9 @@ import { config as loadDotenv } from 'dotenv';
 
 loadDotenv({ quiet: true });
 loadDotenv({ path: new URL('../.env', import.meta.url), quiet: true });
+// A workspace script runs with apps/api as its cwd, so the repo-root .env is
+// loaded last as a fallback for values only kept there (LLM keys in local dev).
+loadDotenv({ path: new URL('../../../.env', import.meta.url), quiet: true });
 
 import { z } from 'zod';
 
@@ -12,9 +15,32 @@ const envSchema = z
     APP_ORIGIN: z.string().default('http://localhost:5173'),
     DATABASE_URL: z.string().min(1).optional(),
     DEVICE_TOKEN_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
-    LLM_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
+
+    // The base URL is accepted under either name so a provider can be pointed
+    // at without renaming a deployment variable. LLM_PROVIDER_API wins when
+    // both are present.
+    LLM_BASE_URL: z.url().optional(),
+    LLM_PROVIDER_API: z.url().optional(),
     LLM_API_KEY: z.string().min(1).optional(),
     LLM_MODEL: z.string().min(1).optional(),
+    LLM_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
+    /** Some providers reject tool_choice; set "false" to omit it. */
+    LLM_SEND_TOOL_CHOICE: z
+      .string()
+      .default('true')
+      .transform((value) => value.trim().toLowerCase() !== 'false'),
+
+    AGENT_PROPOSAL_TTL_MS: z.coerce
+      .number()
+      .int()
+      .min(60_000)
+      .max(3_600_000)
+      .default(300_000),
+    /** 2 is enough for one read (search_items) plus one write in the demo. */
+    AGENT_MAX_MODEL_CALLS: z.coerce.number().int().min(1).max(6).default(2),
+    AGENT_MAX_TEXT_CHARS: z.coerce.number().int().min(80).max(4_000).default(500),
+    AGENT_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(60),
+
     STT_BASE_URL: z.url().default('https://api.sarvam.ai'),
     STT_API_KEY: z.string().min(1).optional(),
     SARVAM_API_KEY: z.string().min(1).optional(),
@@ -39,7 +65,12 @@ const envSchema = z
         });
       }
     }
-  });
+  })
+  .transform((value) => ({
+    ...value,
+    LLM_BASE_URL:
+      value.LLM_PROVIDER_API ?? value.LLM_BASE_URL ?? 'https://openrouter.ai/api/v1',
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 

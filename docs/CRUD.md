@@ -332,28 +332,61 @@ Soft delete: set `deleted_at`, write audit entry. Deleting an order that has a b
 ## 5. AI and voice pipeline
 
 ### 5.1 Flow
-1. **Capture:** the mic button records audio in the React app (browser MediaRecorder; in Capacitor, the same plus the microphone permission in the Android manifest).
-2. **Transcribe:** `POST /ai/transcribe` sends audio to Sarvam; returns text. English only.
-3. **Interpret:** `POST /ai/interpret` sends the transcript plus a compact snapshot of context (item names, party names, open bills) to the active LLM through the OpenAI-compatible API, using tool/function calling with a fixed set of actions:
-   - `update_stock(item, quantity, direction)`
-   - `create_order(type, party, lines[])`
-   - `add_payment(party_or_bill, amount)`
-   - `answer_question(query)` **(proposed)**
-4. **Propose:** the server validates the LLM output with zod, resolves names to IDs (fuzzy match; ambiguous names return a "which one?" choice), and stores an `ai_proposals` row with `payload` and a readable `preview`.
-5. **Preview:** the UI shows the preview card and the server can return text for read-back (text-to-speech is a device feature; see open items).
-6. **Decide:**
-   - `POST /ai/proposals/:id/approve` runs the same service functions as manual actions, with `source = 'voice'`.
-   - `PATCH /ai/proposals/:id` with edits, then approve.
-   - `POST /ai/proposals/:id/reject`.
-7. Pending proposals expire after a set time **(proposed: 24 hours)**.
 
-The LLM never writes to the database. Only approval does, through the normal services.
+This is the shipped path as of 29 Nov 2026. The old `/ai/*` names in this document are superseded
+by `/voice`, `/agent` and `/proposals`.
+
+1. **Capture:** the floating mic in the web/APK app records up to 30 seconds with
+   `MediaRecorder` (`apps/web/src/lib/recorder.ts`). The codec suffix is stripped so the server
+   receives one of `audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`.
+2. **Transcribe:** `POST /voice/transcribe` sends base64 audio to Sarvam and returns English
+   text. The transcript lands in an editable box; nothing is sent to the model until the owner
+   taps **Ask Sauda**, so a misheard word can be fixed first.
+3. **Interpret:** `POST /agent/propose` sends `{ text, source }`. `source` is `VOICE` or `TOUCH`
+   and comes from the app, never from the model. The loop gives the model at most
+   `AGENT_MAX_MODEL_CALLS` (2) turns.
+4. **Read tools** run immediately and their result goes back to the model. The result carries
+   both a plain sentence and the structured data, because the model needs ids and numbers:
+   - `search_items({ name })` → matching items with ids, units and prices.
+   - `get_stock({ itemId })` → quantity on hand and the selling price.
+5. **Write tools** never run in the loop. They validate the arguments, read the current record,
+   and return a preview:
+   - `set_item_price({ itemId, priceRupees })`
+   - `receive_stock({ itemId, quantity, unitCostRupees?, note? })`
+6. **Propose:** `POST /agent/propose` answers either
+   `{ type: 'message', message }` (a question or a refusal) or
+   `{ type: 'proposal', proposalId, tool, preview, expiresAt }`. The `Proposal` row is
+   `PENDING` and holds the arguments the preview showed, so approving does not call the model
+   again.
+7. **Decide:** the sheet shows the summary and the before → after rows.
+   - `POST /proposals/:id/commit` is the only write path. It claims the row, re-reads the
+     record and refuses with `preview-stale` if it moved, then runs the tool's `commit`.
+   - `POST /proposals/:id/cancel` discards it.
+   - A proposal expires after `AGENT_PROPOSAL_TTL_MS` (5 minutes for the demo).
+8. **After commit:** the tool writes through the same module services touch uses, with
+   `source = 'VOICE'` on the audit entry, and the dashboard reloads.
+
+The LLM never writes to the database and never sees `shopId`. There is no approve, commit or
+delete tool in the registry. A second Approve tap returns the stored result instead of writing
+twice.
+
+What is deliberately not in the demo slice: spoken read-back (the preview is text), multi-step
+plans in one command, and an approval queue page. The Android background mic and system overlay
+are filed as a follow-up.
 
 ### 5.2 Provider management
-- Providers: name, base URL, API key. Models: list under each provider.
-- One active model at a time (the model switch). The active provider and model are read on every interpret call, so switching needs no restart.
+
+- One active provider and model, set by environment: `LLM_PROVIDER_API` (or `LLM_BASE_URL`),
+  `LLM_API_KEY`, `LLM_MODEL`. The demo pair is Groq with `openai/gpt-oss-120b`.
 - Any OpenAI-compatible endpoint works through one client: `POST {base_url}/chat/completions`.
-- "Test connection" button calls a tiny completion and reports success or the error.
+- The adapter sends assistant `tool_calls` back verbatim and tool results with `tool_call_id`.
+  Arguments that are not a JSON object are marked `argumentsInvalid` and the loop asks the owner
+  to repeat the command instead of guessing.
+- Empty `choices` and `finish_reason: length` are treated as protocol errors, not answers.
+- `npm run llm:check` is the "test connection" equivalent: five checks against the configured
+  pair. Run it whenever `LLM_*` changes.
+- A model switch is an environment change plus a redeploy; there is no in-app provider admin
+  screen in the demo slice.
 
 ### 5.3 Agent features (expiry, reorder, festival) **(proposed implementation)**
 - A scheduled job (node-cron) runs daily and on demand.
@@ -368,9 +401,9 @@ The LLM never writes to the database. Only approval does, through the normal ser
 
 ## 6. Screen-by-screen implementation
 
-Status as of 27 Nov 2026: A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A14, A16, W1, W2, W3,
-W4 and W6 are implemented on top of `0004_orders_bills_payments`. A12/A13/A15, W5, W7 and W8 are
-still open.
+Status as of 29 Nov 2026: A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A13, A14, A16, W1,
+W2, W3, W4 and W6 are implemented on top of `0004_orders_bills_payments` and
+`0005_agent_proposals`. A12/A15, W5, W7 and W8 are still open.
 
 For each screen: **route**, **API calls**, **CRUD**, **UI behaviour**, **validation and edge cases**.
 
@@ -480,10 +513,22 @@ For each screen: **route**, **API calls**, **CRUD**, **UI behaviour**, **validat
 - **UI:** period selector; charts using the chart palette colours (`--chart-1` to `--chart-5`); AI insights section below the charts; export on desktop **(proposed)**.
 
 ### A13. Voice sheet and approval sheet
-- **API:** `/ai/transcribe`, `/ai/interpret`, `/ai/proposals/:id/approve|reject`, `PATCH /ai/proposals/:id`
-- **States:** idle → recording → transcribing → interpreting → preview → saved (or rejected, or error).
-- **UI:** bottom sheet over any screen; the preview card shows lines like `Rice: 120 kg → 170 kg`. Approve is the primary button. If the model is unsure or a name is ambiguous, it asks a question with tappable choices.
-- **Errors:** microphone permission denied, no speech detected, provider unreachable (offers manual entry).
+
+Implemented as `apps/web/src/components/AgentSheet.tsx`, mounted once in `HomeScreen` so the mic
+floats over every tab.
+- **API:** `POST /voice/transcribe`, `POST /agent/propose`, `GET /proposals/:id`,
+  `POST /proposals/:id/commit`, `POST /proposals/:id/cancel`.
+- **States:** idle → recording → transcribing → thinking → preview → committing → done (or a
+  message question, or an error).
+- **UI:** one floating mic at the bottom right. A short tap opens the sheet, a long press turns
+  the button into a drag handle, and dropping it on the X at the bottom centre stops the
+  recording and closes the sheet. The sheet shows the editable transcript, then the preview as
+  before → after rows, then Approve and Cancel. A question from the model is shown in the same
+  place, with the transcript still editable.
+- **Limits:** 30 seconds per recording, then it stops and sends. `AGENT_MAX_TEXT_CHARS` (500)
+  caps what reaches the model.
+- **Errors:** microphone permission denied, a browser codec the server cannot read, no speech,
+  provider unreachable (the transcript stays so the owner can type instead), expired preview.
 
 ### A14. History tab (all records)
 - **API:** `GET /audit?entityType=&entityId=`

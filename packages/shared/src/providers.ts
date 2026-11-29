@@ -6,17 +6,25 @@ export const chatToolDefinitionSchema = z.object({
   parameters: z.record(z.string(), z.unknown()),
 });
 
+export const chatToolCallSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  arguments: z.record(z.string(), z.unknown()),
+  /**
+   * True when the provider sent an arguments string that was not a JSON
+   * object. The loop must ask the owner to repeat instead of running a tool
+   * with silently empty values.
+   */
+  argumentsInvalid: z.boolean().optional(),
+});
+
 export const chatMessageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
   content: z.string(),
   toolCallId: z.string().optional(),
   toolName: z.string().optional(),
-});
-
-export const chatToolCallSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  arguments: z.record(z.string(), z.unknown()),
+  /** Present on an assistant turn that asked for tools. */
+  toolCalls: z.array(chatToolCallSchema).optional(),
 });
 
 export const chatResponseSchema = z.object({

@@ -11,6 +11,9 @@ import { createBillRouter } from './routes/bill-routes.js';
 import { createPaymentRouter } from './routes/payment-routes.js';
 import { createDashboardRouter } from './routes/dashboard-routes.js';
 import { createAuditRouter } from './routes/audit-routes.js';
+import { createAgentRouter } from './routes/agent-routes.js';
+import { createProposalRouter } from './routes/proposal-routes.js';
+import { agentService } from './modules/agent/public.js';
 import { cors } from './middleware/cors.js';
 import { securityHeaders } from './middleware/security-headers.js';
 import { healthPayload } from './health.js';
@@ -45,6 +48,8 @@ export function createApp(): Express {
   app.use('/payments', requireAuth, createPaymentRouter());
   app.use('/dashboard', requireAuth, createDashboardRouter());
   app.use('/audit', requireAuth, createAuditRouter());
+  app.use('/agent', requireAuth, createAgentRouter(agentService()));
+  app.use('/proposals', requireAuth, createProposalRouter(agentService()));
 
   app.use((request, response) => {
     response
