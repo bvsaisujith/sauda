@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { PartyWithBalanceDto } from '@sauda/shared';
 import { useSession } from '../session/SessionProvider';
 import AgentSheet from '../components/AgentSheet';
+import HowItWorks from '../components/HowItWorks';
+import ThemeToggle from '../components/ThemeToggle';
 import DashboardScreen from './DashboardScreen';
 import OrdersScreen from './OrdersScreen';
 import OrderDetailScreen from './OrderDetailScreen';
@@ -11,7 +13,6 @@ import PartyDetailScreen from './PartyDetailScreen';
 import ItemsScreen from './ItemsScreen';
 import StockScreen from './StockScreen';
 import { BackButton } from '../components/states';
-import { cardClass, primaryButtonClass, secondaryButtonClass } from '../components/ui';
 
 type Tab = 'home' | 'orders' | 'items' | 'stock' | 'parties';
 
@@ -29,9 +30,30 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'parties', label: 'Parties' },
 ];
 
+function billBackLabel(from: Route): string {
+  if (from.name === 'order') {
+    return 'Back to order';
+  }
+
+  if (from.name === 'party') {
+    return 'Back to party';
+  }
+
+  if (from.name === 'tab' && from.tab === 'home') {
+    return 'Back to home';
+  }
+
+  if (from.name === 'tab' && from.tab === 'orders') {
+    return 'Back to orders';
+  }
+
+  return 'Back to bills';
+}
+
 export default function HomeScreen() {
   const { shop, logout } = useSession();
   const [route, setRoute] = useState<Route>({ name: 'tab', tab: 'home' });
+  const [billBack, setBillBack] = useState<Route>({ name: 'tab', tab: 'home' });
   const [orderPrefill, setOrderPrefill] = useState<
     { type: 'customer' | 'supplier'; partyId: string; partyName: string } | undefined
   >(undefined);
@@ -43,41 +65,50 @@ export default function HomeScreen() {
     setRoute({ name: 'tab', tab });
   };
 
+  const openBill = (billId: string) => {
+    setBillBack(route);
+    setRoute({ name: 'bill', billId });
+  };
+
   const activeTab = route.name === 'tab' ? route.tab : null;
 
   return (
     <main className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-8">
-        <header className="flex items-start justify-between gap-4">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-8 pb-32">
+        <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent">Sauda</p>
             <h1 className="text-2xl font-semibold tracking-tight">{shop?.name}</h1>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void logout().finally(() => {
-                setBusy(false);
-              });
-            }}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground transition hover:border-ring hover:text-primary disabled:opacity-60"
-          >
-            {busy ? 'Signing out…' : 'Sign out'}
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void logout().finally(() => {
+                  setBusy(false);
+                });
+              }}
+              className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground transition hover:border-ring hover:text-primary disabled:opacity-60"
+            >
+              {busy ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
         </header>
 
         {route.name !== 'tab' ? (
           <BackButton
-            onClick={() => openTab(route.name === 'party' ? 'parties' : route.name === 'bill' ? 'home' : 'orders')}
-            label={
-              route.name === 'party'
-                ? 'Back to parties'
-                : route.name === 'bill'
-                  ? 'Back to bills'
-                  : 'Back to orders'
-            }
+            onClick={() => {
+              if (route.name === 'bill') {
+                setRoute(billBack);
+                return;
+              }
+
+              openTab(route.name === 'party' ? 'parties' : 'orders');
+            }}
+            label={route.name === 'bill' ? billBackLabel(billBack) : route.name === 'party' ? 'Back to parties' : 'Back to orders'}
           />
         ) : (
           <nav className="flex gap-2 overflow-x-auto rounded-xl border border-border bg-card p-1">
@@ -99,11 +130,14 @@ export default function HomeScreen() {
         )}
 
         {route.name === 'tab' && route.tab === 'home' ? (
-          <DashboardScreen
-            key={`home-${refreshKey}`}
-            onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
-            onGoOrders={() => openTab('orders')}
-          />
+          <>
+            <HowItWorks />
+            <DashboardScreen
+              key={`home-${refreshKey}`}
+              onOpenBill={openBill}
+              onGoOrders={() => openTab('orders')}
+            />
+          </>
         ) : null}
 
         {route.name === 'tab' && route.tab === 'orders' ? (
@@ -111,7 +145,7 @@ export default function HomeScreen() {
             key={`orders-${refreshKey}`}
             {...(orderPrefill === undefined ? {} : { prefill: orderPrefill })}
             onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
-            onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
+            onOpenBill={openBill}
           />
         ) : null}
 
@@ -120,7 +154,7 @@ export default function HomeScreen() {
             key={`order-${route.orderId}-${refreshKey}`}
             orderId={route.orderId}
             onBack={() => openTab('orders')}
-            onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
+            onOpenBill={openBill}
           />
         ) : null}
 
@@ -128,7 +162,7 @@ export default function HomeScreen() {
           <BillDetailScreen
             key={`bill-${route.billId}-${refreshKey}`}
             billId={route.billId}
-            onBack={() => openTab('home')}
+            onBack={() => setRoute(billBack)}
             onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
           />
         ) : null}
@@ -145,7 +179,7 @@ export default function HomeScreen() {
             key={`party-${route.partyId}-${refreshKey}`}
             partyId={route.partyId}
             onBack={() => openTab('parties')}
-            onOpenBill={(billId) => setRoute({ name: 'bill', billId })}
+            onOpenBill={openBill}
             onNewOrder={(party: PartyWithBalanceDto) => {
               setOrderPrefill({ type: party.type, partyId: party.id, partyName: party.name });
               setRoute({ name: 'tab', tab: 'orders' });
@@ -158,23 +192,7 @@ export default function HomeScreen() {
         ) : null}
 
         {route.name === 'tab' && route.tab === 'stock' ? (
-          <StockScreen key={`stock-${refreshKey}`} />
-        ) : null}
-
-        {activeTab === 'home' ? (
-          <div className={`${cardClass} space-y-2`}>
-            <h3 className="text-base font-semibold">Say it, check it, save it</h3>
-            <p className="text-sm text-muted-foreground">
-              Tap the microphone to speak in English or any of 22 Indian languages. Sauda shows the
-              change as a preview and saves it only after you approve.
-            </p>
-            <button type="button" className={secondaryButtonClass} onClick={() => openTab('orders')}>
-              Start an order
-            </button>
-            <button type="button" className={primaryButtonClass} onClick={() => openTab('parties')}>
-              Add a party
-            </button>
-          </div>
+          <StockScreen key={`stock-${refreshKey}`} onGoItems={() => openTab('items')} />
         ) : null}
 
         <AgentSheet onCommitted={() => setRefreshKey((key) => key + 1)} />

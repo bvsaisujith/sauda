@@ -83,6 +83,20 @@ Everything in the demo scope is in place:
 #55 (in-app voice sheet) is closed by this work. The remaining follow-up is #59, a live check of
 the 22 voice languages on a device.
 
+### UI clarity pass (2 December 2026)
+
+A pass focused on explaining the mechanics to the owner rather than adding new capabilities:
+
+- Home carries a compact **Speak. Check. Approve.** explainer, and the voice sheet has a
+  `Speak → Check → Saved` step trail, a **Try saying** row, and a plain note about what Approve does.
+- Closing a pending preview now cancels it on the server.
+- History is shown on bills, orders and parties (and inside the item edit form), with plain
+  operation labels, old → new values, and a **Voice** badge where the source was the microphone.
+  The Stock tab marks voice-created movements.
+- Bills state that status is derived from payments; orders state which way stock moves; empty,
+  loading and error states have a clear next action and error notes have **Try again**.
+- A light / dark / system theme switch in the header, applied before first paint.
+
 ### Delivered early (27 November 2026)
 
 Parties with dual roles, orders with fulfilment and stock effect, bills with payments and

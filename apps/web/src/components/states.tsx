@@ -19,15 +19,32 @@ export function EmptyState({
   );
 }
 
-export function ErrorNote({ message }: { message: string | null }) {
+export function ErrorNote({
+  message,
+  onRetry,
+  retryLabel = 'Try again',
+}: {
+  message: string | null;
+  onRetry?: () => void;
+  retryLabel?: string;
+}) {
   if (message === null) {
     return null;
   }
 
   return (
-    <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-      {message}
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+      <p>{message}</p>
+      {onRetry === undefined ? null : (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="shrink-0 rounded-md border border-destructive/40 px-2 py-1 text-xs font-semibold transition hover:bg-destructive/10"
+        >
+          {retryLabel}
+        </button>
+      )}
+    </div>
   );
 }
 

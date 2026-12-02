@@ -9,6 +9,18 @@ type Phase = 'idle' | 'recording' | 'transcribing' | 'thinking' | 'preview' | 'c
 
 const RECORDING_LIMIT_SECONDS = 30;
 
+const EXAMPLES = [
+  'Rice price 60 rupees',
+  '5 kg rice arrived at 42',
+  'How much rice do I have?',
+];
+
+const STEPS = [
+  { number: 1, label: 'Speak' },
+  { number: 2, label: 'Check' },
+  { number: 3, label: 'Saved' },
+];
+
 function MicIcon({ className = 'h-6 w-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
@@ -64,6 +76,7 @@ function PreviewChanges({ preview }: { preview: ToolPreview }) {
 export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }) {
   const recorder = useRef<VoiceRecorder>(new VoiceRecorder());
   const stopRecordingRef = useRef<() => Promise<void>>(async () => undefined);
+  const requestCloseRef = useRef<() => Promise<void>>(async () => undefined);
   const dragStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   const [open, setOpen] = useState(false);
@@ -95,6 +108,24 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
     reset();
     setOpen(false);
   }
+
+  async function requestClose() {
+    if (phase === 'committing') {
+      return;
+    }
+
+    if (phase === 'preview' && proposalId !== null) {
+      try {
+        await api.cancelProposal(proposalId);
+      } catch {
+        // A cancelled or expired preview is fine to close locally.
+      }
+    }
+
+    close();
+  }
+
+  requestCloseRef.current = requestClose;
 
   async function ask(value: string, source: 'TOUCH' | 'VOICE') {
     const trimmed = value.trim();
@@ -180,6 +211,22 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
 
   useEffect(() => () => recorder.current.cancel(), []);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        void requestCloseRef.current();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   async function approve() {
     if (!proposalId) {
       return;
@@ -200,18 +247,7 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
   }
 
   async function cancelPreview() {
-    if (!proposalId) {
-      close();
-      return;
-    }
-
-    try {
-      await api.cancelProposal(proposalId);
-    } catch {
-      // A cancelled or expired preview is fine to close locally.
-    }
-
-    close();
+    await requestClose();
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -250,17 +286,19 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
 
     if (start.moved) {
       if (isOverDismissTarget(event.clientX, event.clientY)) {
-        close();
+        void requestClose();
       }
       return;
     }
 
     if (open) {
-      close();
+      void requestClose();
     } else {
       setOpen(true);
     }
   }
+
+  const activeStep = phase === 'done' ? 3 : phase === 'preview' || phase === 'committing' ? 2 : 1;
 
   return (
     <>
@@ -280,6 +318,8 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
       {open ? (
         <section
           className="fixed inset-x-3 bottom-24 z-40 mx-auto max-h-[70dvh] w-auto max-w-xl overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl"
+          role="dialog"
+          aria-modal="true"
           aria-label="Sauda voice commands"
         >
           <header className="flex items-start justify-between gap-3">
@@ -289,33 +329,74 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
             </div>
             <button
               type="button"
-              onClick={close}
-              className="rounded-lg border border-border p-2 text-muted-foreground transition hover:text-foreground"
+              onClick={() => void requestClose()}
+              disabled={phase === 'committing'}
+              className="rounded-lg border border-border p-2 text-muted-foreground transition hover:text-foreground disabled:opacity-60"
               aria-label="Close voice commands"
             >
               <CloseIcon />
             </button>
           </header>
 
+          <ol className="mt-3 flex items-center gap-2" aria-label="Voice steps">
+            {STEPS.map((step) => {
+              const done = step.number < activeStep;
+              const current = step.number === activeStep;
+
+              return (
+                <li key={step.number} className="flex flex-1 items-center gap-2">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      done
+                        ? 'bg-primary/20 text-primary'
+                        : current
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground'
+                    }`}
+                    aria-current={current ? 'step' : undefined}
+                  >
+                    {done ? '✓' : step.number}
+                  </span>
+                  <span
+                    className={`text-xs font-medium ${
+                      current || done ? 'text-foreground' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                  {step.number === STEPS.length ? null : (
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
           <div className="mt-3 space-y-3">
-            {phase === 'recording' ? (
-              <div className="flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-3">
-                <span className="h-3 w-3 animate-pulse rounded-full bg-destructive" />
-                <p className="text-sm font-medium">Listening… {seconds}s / {RECORDING_LIMIT_SECONDS}s</p>
-              </div>
-            ) : null}
+            <div aria-live="polite" className="space-y-2">
+              {phase === 'recording' ? (
+                <div className="flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-3">
+                  <span className="h-3 w-3 animate-pulse rounded-full bg-destructive" />
+                  <p className="text-sm font-medium">
+                    Listening… {seconds}s / {RECORDING_LIMIT_SECONDS}s
+                  </p>
+                </div>
+              ) : null}
 
-            {phase === 'transcribing' ? (
-              <p className="text-sm text-muted-foreground">Writing down what you said…</p>
-            ) : null}
+              {phase === 'transcribing' ? (
+                <p className="text-sm text-muted-foreground">Writing down what you said…</p>
+              ) : null}
 
-            {phase === 'thinking' ? (
-              <p className="text-sm text-muted-foreground">Sauda is reading that…</p>
-            ) : null}
+              {phase === 'thinking' ? (
+                <p className="text-sm text-muted-foreground">Sauda is reading that…</p>
+              ) : null}
 
-            {message === null ? null : (
-              <p className="rounded-xl border border-border bg-background/70 px-3 py-2 text-sm">{message}</p>
-            )}
+              {message === null ? null : (
+                <p className="rounded-xl border border-border bg-background/70 px-3 py-2 text-sm">
+                  {message}
+                </p>
+              )}
+            </div>
 
             {phase === 'preview' || phase === 'committing' ? (
               preview === null ? null : (
@@ -324,23 +405,32 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
                     {preview.summary}
                   </p>
                   <PreviewChanges preview={preview} />
-                  <p className="text-xs text-muted-foreground">
-                    Nothing is saved until you approve. You can still say no.
-                  </p>
+                  <div className="rounded-xl border border-border bg-background/70 px-3 py-2 text-sm">
+                    <p className="font-medium">Approve saves this change</p>
+                    <p className="mt-1 text-muted-foreground">
+                      It updates your shop records and adds an entry to History marked as a voice
+                      change. Until you approve, nothing is saved.
+                    </p>
+                  </div>
                 </div>
               )
             ) : null}
 
             {phase === 'done' && proposal?.result !== null && proposal?.result !== undefined ? (
-              <p className="rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium">
-                {proposal.result.summary}
-              </p>
+              <div className="space-y-1">
+                <p className="rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium">
+                  {proposal.result.summary}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Saved. This change is now in History as a voice change.
+                </p>
+              </div>
             ) : null}
 
             {phase === 'done' || phase === 'preview' || phase === 'committing' ? null : (
               <label className="block space-y-1">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Command
+                  {phase === 'recording' ? 'Listening' : 'Your command'}
                 </span>
                 <textarea
                   value={text}
@@ -352,6 +442,29 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
                 />
               </label>
             )}
+
+            {phase === 'idle' ? (
+              <div className="rounded-xl border border-border bg-background/70 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Try saying
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {EXAMPLES.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => setText(example)}
+                      className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-ring hover:text-primary"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  You can correct the words above before asking.
+                </p>
+              </div>
+            ) : null}
 
             <ErrorNote message={error} />
 
@@ -378,7 +491,7 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
               ) : null}
 
               {phase === 'done' ? (
-                <button type="button" className={primaryButtonClass} onClick={close}>
+                <button type="button" className={primaryButtonClass} onClick={() => void requestClose()}>
                   Done
                 </button>
               ) : null}
@@ -411,9 +524,18 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
               ) : null}
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              Long press the round button and drag it to the X to stop the voice.
-            </p>
+            {phase === 'recording' ? (
+              <p className="text-xs text-muted-foreground">
+                Speak normally, then tap Stop and ask. Long press the round button and drag it to the
+                X to stop without asking.
+              </p>
+            ) : null}
+
+            {phase === 'idle' ? (
+              <p className="text-xs text-muted-foreground">
+                Long press the round button and drag it to the X to stop the voice.
+              </p>
+            ) : null}
           </div>
         </section>
       ) : null}
@@ -430,6 +552,7 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
         style={drag === null ? undefined : { transform: `translate(${drag.dx}px, ${drag.dy}px)` }}
         className="fixed bottom-5 right-5 z-50 flex h-14 w-14 touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring/40"
         aria-label={open ? 'Close voice commands' : 'Open voice commands'}
+        aria-expanded={open}
       >
         {open ? <CloseIcon /> : <MicIcon />}
       </button>

@@ -68,13 +68,29 @@ export default function DashboardScreen({
               b.createdAt.localeCompare(a.createdAt),
           );
 
+  const empty =
+    filter === 'customer'
+      ? {
+          title: 'No customer bills yet',
+          body: 'Fulfil a customer order to create its bill. The money to receive then shows up here.',
+        }
+      : filter === 'supplier'
+        ? {
+            title: 'No supplier bills yet',
+            body: 'Fulfil a supplier order to create its bill. The money to pay then shows up here.',
+          }
+        : {
+            title: 'No bills yet',
+            body: 'Fulfil an order to create its bill. Payments and balances then show up here.',
+          };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Today at the shop</h2>
           <p className="text-sm text-muted-foreground">
-            Bills sorted so the money you are waiting on comes first.
+            Unpaid bills come first, then partly paid, then paid.
           </p>
         </div>
         <div className="flex gap-2">
@@ -87,7 +103,7 @@ export default function DashboardScreen({
         </div>
       </div>
 
-      <ErrorNote message={error} />
+      <ErrorNote message={error} onRetry={() => void reload()} />
 
       {summary === null ? (
         <LoadingNote label="Loading today's totals…" />
@@ -97,7 +113,7 @@ export default function DashboardScreen({
             <SummaryCard
               label="Sales today"
               value={formatRupees(summary.todaySalesPaise)}
-              hint={`${summary.billCounts.unpaid + summary.billCounts.partial} open bills`}
+              hint={`${summary.billCounts.unpaid + summary.billCounts.partial} bills still open in the shop`}
             />
             <SummaryCard
               label="Purchases today"
@@ -151,11 +167,11 @@ export default function DashboardScreen({
         <LoadingNote label="Loading bills…" />
       ) : visible.length === 0 ? (
         <EmptyState
-          title="No bills yet"
-          body="Fulfil an order to create its bill. Payments and balances then show up here."
+          title={empty.title}
+          body={empty.body}
           action={
             <button type="button" className={primaryButtonClass} onClick={onGoOrders}>
-              Create your first order
+              Create an order
             </button>
           }
         />

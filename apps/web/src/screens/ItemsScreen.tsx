@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UNIT_LABELS, unitSchema, type ItemInput, type ItemWithStockDto, type Unit } from '@sauda/shared';
+import {
+  UNIT_LABELS,
+  unitSchema,
+  type AuditEntryDto,
+  type ItemInput,
+  type ItemWithStockDto,
+  type Unit,
+} from '@sauda/shared';
 import { api, ApiError } from '../lib/api';
 import { formatQuantity, formatRupees, rupeesToPaise } from '../lib/money';
+import { EmptyState, ErrorNote, LoadingNote } from '../components/states';
+import HistoryList from '../components/HistoryList';
 import {
   cardClass,
   dangerButtonClass,
@@ -35,8 +44,34 @@ function ItemForm({ initial, onSaved, onArchived, onCancel }: ItemFormProps) {
   );
   const [gstRate, setGstRate] = useState(initial?.gstRate ?? 0);
   const [hsnCode, setHsnCode] = useState(initial?.hsnCode ?? '');
+  const [history, setHistory] = useState<AuditEntryDto[] | null>(initial === undefined ? [] : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (initial === undefined) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void api
+      .listAudit({ entityType: 'Item', entityId: initial.id, limit: 50 })
+      .then((entries) => {
+        if (!cancelled) {
+          setHistory(entries);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistory([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initial]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -213,6 +248,22 @@ function ItemForm({ initial, onSaved, onArchived, onCancel }: ItemFormProps) {
           </button>
         )}
       </div>
+
+      {initial === undefined ? null : (
+        <section className="space-y-2 border-t border-border pt-4">
+          <div>
+            <h3 className="text-sm font-semibold">History</h3>
+            <p className="text-xs text-muted-foreground">
+              Price and item changes, including voice changes, with the old and new value.
+            </p>
+          </div>
+          {history === null ? (
+            <p className="text-sm text-muted-foreground">Loading history…</p>
+          ) : (
+            <HistoryList entries={history} />
+          )}
+        </section>
+      )}
     </form>
   );
 }
@@ -248,7 +299,10 @@ export default function ItemsScreen() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Items and prices</h2>
-          <p className="text-sm text-muted-foreground">Prices are per unit you sell in.</p>
+          <p className="text-sm text-muted-foreground">
+            Selling price is what customers pay. Buying price is what you pay. Both are per unit you
+            sell in.
+          </p>
         </div>
         <button type="button" className={primaryButtonClass} onClick={() => setEditor({ kind: 'create' })}>
           Add item
@@ -264,17 +318,24 @@ export default function ItemsScreen() {
         />
       )}
 
-      {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+      {error === null ? null : <ErrorNote message={error} onRetry={() => void reload()} />}
 
       {items === null ? (
-        <p className="text-sm text-muted-foreground">Loading items…</p>
+        <LoadingNote label="Loading items…" />
       ) : items.length === 0 ? (
-        <div className={cardClass}>
-          <h3 className="text-base font-semibold">No items yet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add your first item with its selling price, buying price and reorder level.
-          </p>
-        </div>
+        <EmptyState
+          title="No items yet"
+          body="Add your first item with its selling price, buying price and reorder level. You can receive its stock on the Stock tab."
+          action={
+            <button
+              type="button"
+              className={primaryButtonClass}
+              onClick={() => setEditor({ kind: 'create' })}
+            >
+              Add your first item
+            </button>
+          }
+        />
       ) : (
         <ul className="space-y-3">
           {items.map((item) => {

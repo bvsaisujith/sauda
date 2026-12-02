@@ -3,7 +3,7 @@ import type { OrderWithPartyDto, PartyType } from '@sauda/shared';
 import { api, ApiError } from '../lib/api';
 import { formatDate, formatRupees } from '../lib/money';
 import OrderFormScreen from './OrderFormScreen';
-import { EmptyState, ErrorNote, LoadingNote } from '../components/states';
+import { EmptyState, ErrorNote, FlashNote, LoadingNote } from '../components/states';
 import { cardClass, primaryButtonClass, secondaryButtonClass } from '../components/ui';
 
 type StatusFilter = 'pending' | 'fulfilled' | 'all';
@@ -76,7 +76,8 @@ export default function OrdersScreen({
         <div>
           <h2 className="text-lg font-semibold">Orders</h2>
           <p className="text-sm text-muted-foreground">
-            Pending orders are editable. Fulfilling one creates its bill.
+            Pending orders are editable. Fulfilling one creates the bill and updates stock: customer
+            orders send stock out, supplier orders bring it in.
           </p>
         </div>
         <button type="button" className={primaryButtonClass} onClick={() => setCreating(true)}>
@@ -124,16 +125,14 @@ export default function OrdersScreen({
         ))}
       </div>
 
-      <ErrorNote message={error} />
-      {flash === null ? null : (
-        <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm">{flash}</p>
-      )}
+      <ErrorNote message={error} onRetry={() => void reload()} />
+      <FlashNote message={flash} />
 
       {orders === null ? (
         <LoadingNote label="Loading orders…" />
       ) : orders.length === 0 ? (
         <EmptyState
-          title={`No ${status === 'all' ? '' : status} ${type} orders`}
+          title={status === 'all' ? `No ${type} orders` : `No ${status} ${type} orders`}
           body={
             type === 'customer'
               ? 'Create an order when a customer asks for goods. Fulfil it to make the bill.'

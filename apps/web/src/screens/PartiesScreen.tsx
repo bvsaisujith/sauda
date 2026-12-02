@@ -85,7 +85,7 @@ export default function PartiesScreen({
         />
       </label>
 
-      <ErrorNote message={error} />
+      <ErrorNote message={error} onRetry={() => void reload()} />
 
       {parties === null ? (
         <LoadingNote label="Loading parties…" />

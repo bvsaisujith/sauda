@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { OrderWithPartyDto } from '@sauda/shared';
+import type { AuditEntryDto, OrderWithPartyDto } from '@sauda/shared';
 import { api, ApiError } from '../lib/api';
 import { formatDate, formatQuantity, formatRupees } from '../lib/money';
 import OrderFormScreen from './OrderFormScreen';
+import HistoryList from '../components/HistoryList';
 import { BackButton, ErrorNote, FlashNote, LoadingNote } from '../components/states';
 import {
   cardClass,
@@ -21,6 +22,7 @@ export default function OrderDetailScreen({
   onOpenBill: (billId: string) => void;
 }) {
   const [order, setOrder] = useState<OrderWithPartyDto | null>(null);
+  const [history, setHistory] = useState<AuditEntryDto[]>([]);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -30,7 +32,12 @@ export default function OrderDetailScreen({
     setError(null);
 
     try {
-      setOrder(await api.getOrder(orderId));
+      const [nextOrder, entries] = await Promise.all([
+        api.getOrder(orderId),
+        api.listAudit({ entityType: 'Order', entityId: orderId, limit: 50 }),
+      ]);
+      setOrder(nextOrder);
+      setHistory(entries);
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Could not load the order');
     }
@@ -41,6 +48,16 @@ export default function OrderDetailScreen({
   }, [reload]);
 
   const fulfil = async () => {
+    const direction = order?.type === 'customer' ? 'reduces' : 'increases';
+
+    if (
+      !window.confirm(
+        `Mark this order fulfilled? This creates the bill and ${direction} stock.`,
+      )
+    ) {
+      return;
+    }
+
     setError(null);
     setBusy(true);
 
@@ -97,7 +114,7 @@ export default function OrderDetailScreen({
     return (
       <div className="space-y-4">
         <BackButton onClick={onBack} label="Back to orders" />
-        <ErrorNote message={error} />
+        <ErrorNote message={error} onRetry={() => void reload()} />
         <LoadingNote label="Loading order…" />
       </div>
     );
@@ -131,7 +148,7 @@ export default function OrderDetailScreen({
         </div>
       </div>
 
-      <ErrorNote message={error} />
+      <ErrorNote message={error} onRetry={() => void reload()} />
       <FlashNote message={flash} />
 
       <div className={cardClass}>
@@ -189,6 +206,16 @@ export default function OrderDetailScreen({
           Fulfilling a customer order reduces stock. A supplier order increases it.
         </p>
       )}
+
+      <section className={`${cardClass} space-y-3`}>
+        <div>
+          <h3 className="text-base font-semibold">History</h3>
+          <p className="text-sm text-muted-foreground">
+            Every change to this order, including voice changes, with the old and new value.
+          </p>
+        </div>
+        <HistoryList entries={history} />
+      </section>
     </div>
   );
 }

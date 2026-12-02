@@ -444,7 +444,7 @@ export default function OrderFormScreen({
               onClick={() => void submit(true)}
               disabled={busy}
             >
-              {busy ? 'Saving…' : 'Save and fulfil'}
+              {busy ? 'Saving…' : 'Save and make bill'}
             </button>
           )}
         </div>

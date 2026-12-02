@@ -8,13 +8,13 @@ import { PAYMENT_MODE_LABELS, paymentModeSchema } from '@sauda/shared';
 import { api, ApiError } from '../lib/api';
 import {
   formatDate,
-  formatDateTime,
   formatQuantity,
   formatRupees,
   rupeesToPaise,
   todayIso,
 } from '../lib/money';
 import StatusChip from '../components/StatusChip';
+import HistoryList from '../components/HistoryList';
 import { BackButton, ErrorNote, FlashNote, LoadingNote } from '../components/states';
 import {
   cardClass,
@@ -239,7 +239,7 @@ export default function BillDetailScreen({
     return (
       <div className="space-y-4">
         <BackButton onClick={onBack} />
-        <ErrorNote message={error} />
+        <ErrorNote message={error} onRetry={() => void reload()} />
         <LoadingNote label="Loading bill…" />
       </div>
     );
@@ -302,6 +302,11 @@ export default function BillDetailScreen({
           </div>
         </dl>
 
+        <p className="mt-3 text-xs text-muted-foreground">
+          Status is calculated from payments: nothing paid is Unpaid, part paid is Partly paid, full
+          is Paid. Adding or deleting a payment recalculates it straight away.
+        </p>
+
         {bill.closed ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2">
             <p className="text-sm text-foreground">
@@ -319,7 +324,7 @@ export default function BillDetailScreen({
         ) : null}
       </div>
 
-      <ErrorNote message={error} />
+      <ErrorNote message={error} onRetry={() => void reload()} />
       <FlashNote message={flash} />
 
       {editor === null || bill.closed ? null : (
@@ -427,22 +432,14 @@ export default function BillDetailScreen({
       </section>
 
       <section className={`${cardClass} space-y-3`}>
-        <h3 className="text-base font-semibold">History</h3>
-
-        {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No changes recorded yet.</p>
-        ) : (
-          <ol className="space-y-3">
-            {history.map((entry) => (
-              <li key={entry.id} className="border-l-2 border-border pl-3">
-                <p className="text-sm font-medium">{entry.operation}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDateTime(entry.createdAt)} · {entry.source.toLowerCase()}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
+        <div>
+          <h3 className="text-base font-semibold">History</h3>
+          <p className="text-sm text-muted-foreground">
+            Every payment and change to this bill, including voice changes, with the old and new
+            value.
+          </p>
+        </div>
+        <HistoryList entries={history} />
       </section>
     </div>
   );

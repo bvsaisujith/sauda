@@ -6,6 +6,7 @@ import {
 } from '@sauda/shared';
 import { api, ApiError } from '../lib/api';
 import { formatDateTime, formatQuantity, formatRupees, rupeesToPaise } from '../lib/money';
+import { EmptyState, ErrorNote, FlashNote, LoadingNote } from '../components/states';
 import {
   cardClass,
   inputClass,
@@ -23,10 +24,11 @@ const MOVEMENT_LABELS: Record<StockMovementDto['type'], string> = {
   REVERSAL: 'Reversal',
 };
 
-export default function StockScreen() {
+export default function StockScreen({ onGoItems }: { onGoItems: () => void }) {
   const [items, setItems] = useState<ItemWithStockDto[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [movements, setMovements] = useState<StockMovementDto[] | null>(null);
+  const [voiceMovementIds, setVoiceMovementIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -52,7 +54,19 @@ export default function StockScreen() {
   }, []);
 
   const loadMovements = useCallback(async (itemId: string) => {
-    setMovements(await api.listMovements(itemId));
+    const [list, entries] = await Promise.all([
+      api.listMovements(itemId),
+      api.listAudit({ entityType: 'StockMovement', limit: 200 }),
+    ]);
+
+    setMovements(list);
+    setVoiceMovementIds(
+      new Set(
+        entries
+          .filter((entry) => entry.source === 'VOICE')
+          .map((entry) => entry.entityId),
+      ),
+    );
   }, []);
 
   useEffect(() => {
@@ -171,16 +185,27 @@ export default function StockScreen() {
   };
 
   if (items === null) {
-    return <p className="text-sm text-muted-foreground">Loading stock…</p>;
+    return (
+      <div className="space-y-4">
+        <ErrorNote message={error} onRetry={() => void loadItems()} />
+        <LoadingNote label="Loading stock…" />
+      </div>
+    );
   }
 
   if (items.length === 0) {
     return (
-      <div className={cardClass}>
-        <h2 className="text-lg font-semibold">Add an item first</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Stock belongs to an item. Create one on the Items tab, then receive its first lot here.
-        </p>
+      <div className="space-y-4">
+        <ErrorNote message={error} onRetry={() => void loadItems()} />
+        <EmptyState
+          title="Add an item first"
+          body="Stock belongs to an item. Create one on the Items tab, then receive its first lot here."
+          action={
+            <button type="button" className={primaryButtonClass} onClick={onGoItems}>
+              Go to Items
+            </button>
+          }
+        />
       </div>
     );
   }
@@ -190,7 +215,8 @@ export default function StockScreen() {
       <div>
         <h2 className="text-lg font-semibold">Stock</h2>
         <p className="text-sm text-muted-foreground">
-          Every change is a movement. Nothing is overwritten.
+          Stock in adds a lot. Adjust adds or removes stock with a reason. Every change is kept as a
+          movement, so the history never disappears.
         </p>
       </div>
 
@@ -232,12 +258,16 @@ export default function StockScreen() {
         </div>
       )}
 
-      {flash === null ? null : (
-        <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
-          {flash}
-        </p>
-      )}
-      {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+      <FlashNote message={flash} />
+      <ErrorNote
+        message={error}
+        onRetry={() => {
+          void loadItems();
+          if (selectedId !== null) {
+            void loadMovements(selectedId);
+          }
+        }}
+      />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <form className={`${cardClass} space-y-4`} onSubmit={(event) => void receive(event)}>
@@ -341,9 +371,16 @@ export default function StockScreen() {
             {movements.map((movement) => (
               <li key={movement.id} className="flex items-center justify-between gap-4 px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium">
-                    {MOVEMENT_LABELS[movement.type]}
-                    {movement.note === null ? '' : ` · ${movement.note}`}
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span>
+                      {MOVEMENT_LABELS[movement.type]}
+                      {movement.note === null ? '' : ` · ${movement.note}`}
+                    </span>
+                    {voiceMovementIds.has(movement.id) ? (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                        Voice
+                      </span>
+                    ) : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatDateTime(movement.createdAt)}

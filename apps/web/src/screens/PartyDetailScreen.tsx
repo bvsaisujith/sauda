@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PartyWithBalanceDto } from '@sauda/shared';
+import type { AuditEntryDto, PartyWithBalanceDto } from '@sauda/shared';
 import { api, ApiError, type BillWithParty } from '../lib/api';
 import { formatDate, formatRupees } from '../lib/money';
 import StatusChip from '../components/StatusChip';
+import HistoryList from '../components/HistoryList';
 import PartyFormScreen from './PartyFormScreen';
 import { BackButton, ErrorNote, LoadingNote } from '../components/states';
 import { cardClass, dangerButtonClass, primaryButtonClass, secondaryButtonClass } from '../components/ui';
@@ -20,6 +21,7 @@ export default function PartyDetailScreen({
 }) {
   const [party, setParty] = useState<PartyWithBalanceDto | null>(null);
   const [bills, setBills] = useState<BillWithParty[]>([]);
+  const [history, setHistory] = useState<AuditEntryDto[]>([]);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,9 +30,13 @@ export default function PartyDetailScreen({
     setError(null);
 
     try {
-      const detail = await api.getParty(partyId);
+      const [detail, entries] = await Promise.all([
+        api.getParty(partyId),
+        api.listAudit({ entityType: 'Party', entityId: partyId, limit: 50 }),
+      ]);
       setParty(detail.party);
       setBills(detail.bills);
+      setHistory(entries);
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Could not load the party');
     }
@@ -79,7 +85,7 @@ export default function PartyDetailScreen({
     return (
       <div className="space-y-4">
         <BackButton onClick={onBack} label="Back to parties" />
-        <ErrorNote message={error} />
+        <ErrorNote message={error} onRetry={() => void reload()} />
         <LoadingNote label="Loading party…" />
       </div>
     );
@@ -108,7 +114,7 @@ export default function PartyDetailScreen({
         </div>
       </div>
 
-      <ErrorNote message={error} />
+      <ErrorNote message={error} onRetry={() => void reload()} />
 
       <div className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -133,6 +139,7 @@ export default function PartyDetailScreen({
               {party.type === 'customer' ? 'To receive' : 'To pay'}
             </p>
             <p className="text-2xl font-semibold">{formatRupees(balance)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Comes from the unpaid bills below</p>
           </div>
         </div>
 
@@ -177,6 +184,16 @@ export default function PartyDetailScreen({
             ))}
           </ul>
         )}
+      </section>
+
+      <section className={`${cardClass} space-y-3`}>
+        <div>
+          <h3 className="text-base font-semibold">History</h3>
+          <p className="text-sm text-muted-foreground">
+            Every change to this party, including voice changes, with the old and new value.
+          </p>
+        </div>
+        <HistoryList entries={history} />
       </section>
     </div>
   );

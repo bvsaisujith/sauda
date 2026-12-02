@@ -522,17 +522,21 @@ floats over every tab.
   message question, or an error).
 - **UI:** one floating mic at the bottom right. A short tap opens the sheet, a long press turns
   the button into a drag handle, and dropping it on the X at the bottom centre stops the
-  recording and closes the sheet. The sheet shows the editable transcript, then the preview as
-  before → after rows, then Approve and Cancel. A question from the model is shown in the same
-  place, with the transcript still editable.
+  recording and closes the sheet. The sheet shows a `Speak → Check → Saved` step trail, the
+  editable transcript with a **Try saying** row, then the preview as before → after rows with a
+  note about what Approve does, then Approve and Cancel. After approval it confirms the change is
+  in History. A question from the model is shown in the same place, with the transcript still
+  editable. Closing a pending preview cancels it.
 - **Limits:** 30 seconds per recording, then it stops and sends. `AGENT_MAX_TEXT_CHARS` (500)
   caps what reaches the model.
 - **Errors:** microphone permission denied, a browser codec the server cannot read, no speech,
   provider unreachable (the transcript stays so the owner can type instead), expired preview.
 
-### A14. History tab (all records)
+### A14. History tab (bills, orders and parties)
 - **API:** `GET /audit?entityType=&entityId=`
-- **UI:** timeline; each entry: icon, action, "Price: ₹40 → ₹45", user, time, a voice badge when `source = voice`.
+- **UI:** timeline of plain labels ("Payment added", "Stock in", "Order fulfilled"), old → new
+  values where they exist, a **Voice** badge when `source = VOICE`, and the time. The item edit
+  form shows the item's price history, and the Stock tab marks voice-created movements.
 
 ### A15. Settings **(proposed)**
 - **API:** `GET/PATCH /shop`, `PATCH /me/preferences`
@@ -562,7 +566,7 @@ floats over every tab.
 ## 7. Frontend implementation notes
 
 ### 7.1 Routing
-React Router. Mobile tabs: `/` , `/orders`, `/stock`, `/parties`, `/analytics`. Nested routes for detail screens. The floating mic is rendered once in the layout, above the bottom bar.
+React Router. Mobile tabs: `/`, `/orders`, `/items`, `/stock`, `/parties`. Nested routes for detail screens. The floating mic is rendered once in the layout, above the bottom bar. Analytics is a later tab.
 
 ### 7.2 State and caching
 - TanStack Query for server data; query keys by resource (`['orders', type, filters]`).

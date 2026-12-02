@@ -1,11 +1,11 @@
 # Sauda — UI/UX Screen Specification
 
 Android app + web dashboard (`dash.sauda.thedeploymentlab.app`)
-Version: 2 — 26 Nov 2026
+Version: 3 — 2 Dec 2026
 
-Status: the screens below are the build order for the demo. Items, stock, parties,
-orders, bills, payments, dashboard and history are implemented; voice, analytics,
-reorder suggestions, providers, users and offline are still open.
+Status: items, stock, parties, orders, bills, payments, dashboard, history and the voice
+assistant are implemented. Analytics, reorder suggestions, providers, users and offline are still
+open.
 
 Items marked **(proposed)** are my suggestion and have not been confirmed by you yet. Everything else comes from your decisions in this conversation.
 
@@ -22,13 +22,16 @@ Sauda is a voice-first stock, order and billing app for shop owners. Orders turn
 | Web dashboard | Left sidebar + top bar (search, mic) | Desk work: bulk edits, reports, settings, admin |
 
 ### 1.2 Android bottom bar (5 tabs)
-1. **Home**
+1. **Home** — summary, bills, and the "Speak. Check. Approve." explainer
 2. **Orders**
-3. **Stock**
-4. **Supplier / Customer**
-5. **Analytics**
+3. **Items**
+4. **Stock**
+5. **Parties** (suppliers and customers)
 
 A **floating mic button** sits above the bar on every screen.
+
+Analytics is planned as a later tab; the demo keeps Items and Stock separate because that is how
+the owner works day to day.
 
 ### 1.3 Web sidebar
 1. Dashboard (= Home)
@@ -41,7 +44,9 @@ A **floating mic button** sits above the bar on every screen.
 Top bar: global search, mic, theme toggle, profile menu.
 
 ### 1.4 Themes and colours
-Light and dark themes, using your palette. Font: Inter. Corner radius: 0.5rem.
+Light and dark themes, using your palette. Font: Inter. Corner radius: 0.5rem. The header has a
+small theme switch that cycles **Light → Dark → System**; the choice is remembered on the device
+and "System" follows the phone setting.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -105,26 +110,46 @@ Every create, edit, delete, payment change, status change, reopen and AI approva
 ### 3.4 Voice and approval flow (floating mic)
 1. User taps the floating mic and speaks in English or any of the 22 supported Indian languages,
    for example "rice price 60 rupees" or "5 kg rice arrived at 42".
-2. Sauda shows the transcript in an editable box, so a misheard word can be fixed before it is
-   sent. Nothing goes to the model until **Ask Sauda** is tapped (a recording that ends by
-   itself sends immediately).
-3. Sauda shows a **preview card**: one plain sentence plus before → after rows, for example
-   `Sona Masoori Rice: selling price ₹50.00 → ₹60.00 per kg`.
-4. The owner chooses **Approve** or **Cancel**. Approve is the only thing that writes, and the
-   change is logged with `source = VOICE`.
-5. If the command is unclear the model asks one short question instead of guessing; the
-   transcript stays editable so the owner can correct it and ask again.
-6. Long press the mic and drag it to the X at the bottom centre to stop the voice and close the
-   sheet. The sheet also closes on its own if a recording runs to the 30-second cap.
+2. The sheet shows a three-step trail — **Speak → Check → Saved** — so the owner can see where
+   they are.
+3. The transcript appears in an editable box, so a misheard word can be fixed before it is sent.
+   Nothing goes to the model until **Ask Sauda** is tapped. A recording that stops on its own sends
+   immediately and leaves the sheet open.
+4. When the sheet is idle it shows a **Try saying** row with three examples; tapping one fills the
+   box so the owner can edit it.
+5. Sauda shows a **preview card**: one plain sentence plus before → after rows, for example
+   `Sona Masoori Rice: selling price ₹50.00 → ₹60.00 per kg`. Under it, a short note says that
+   approving updates shop records and adds a History entry, and that nothing is saved until then.
+6. The owner chooses **Approve** or **Cancel**. Approve is the only thing that writes, and the
+   change is logged with `source = VOICE`. The sheet then says the change is saved and in History.
+7. If the command is unclear the model asks one short question instead of guessing; the transcript
+   stays editable so the owner can correct it and ask again.
+8. Long press the mic and drag it to the X at the bottom centre to stop the voice and close the
+   sheet. Closing a pending preview cancels it on the server, so an old preview cannot be approved
+   later by accident. The sheet is also closed by Escape on the web.
 
-Spoken read-back and an Edit step before approval are not in the demo slice; the preview is
-read, not heard.
+Spoken read-back and an Edit step before approval are not in the demo slice; the preview is read,
+not heard.
 
 ### 3.5 Delete behaviour (proposed)
 Delete is a soft delete: the record is hidden but kept, and the deletion is logged. A confirmation dialog appears first.
 
 ### 3.6 Common states on every screen
-Loading skeleton, empty state with a clear action, error with retry, offline banner **(proposed)**.
+Loading skeleton, empty state with a clear next action, and an error note with **Try again**.
+Offline banner is still **(proposed)**.
+
+### 3.7 Explaining the mechanics in the UI
+The app never shows tool names, JSON or model text. Instead:
+- **Home** carries a compact `Speak. Check. Approve.` card: Sauda can read records, only the owner's
+  approval writes, and every approved change keeps the old and new value in History.
+- **The voice sheet** names the current step, explains what Approve will do, and confirms where the
+  change was recorded after it is saved.
+- **History** on a bill, order or party turns audit operation codes into plain labels such as
+  "Payment added", "Stock in" or "Order fulfilled", shows whether the change was **Voice** or
+  **Manual**, and prints the old → new values where they exist.
+- **Bills** state that the status is calculated from payments, so it always matches the payment
+  list.
+- **Orders** state which way stock moves when an order is fulfilled.
 
 ---
 
@@ -346,9 +371,10 @@ Read-only except for the AI suggestions, which follow the approval flow.
 
 ### A13. Voice sheet and approval sheet (floating mic)
 
-**Contents:** editable transcript, preview card (one sentence plus before → after rows),
-Approve / Cancel, and a message when the model asks a question. Spoken read-back and an Edit
-step are not in the demo slice.
+**Contents:** the `Speak → Check → Saved` step trail, editable transcript, a **Try saying** row
+when idle, preview card (one sentence plus before → after rows), a plain note about what Approve
+does, Approve / Cancel, and a message when the model asks a question. Closing a pending preview
+cancels it. Spoken read-back and an Edit step are not in the demo slice.
 
 **Supported voice actions (demo):**
 - Change a selling price ("rice price 60 rupees").
@@ -361,7 +387,9 @@ registry; the mic and approval sheet do not change when those tools land.
 ---
 
 ### A14. Activity log (per record)
-Shown as the **History** tab on orders, bills, items and parties. Each entry: action, old → new values, user, time, source (manual or voice).
+Shown as the **History** tab on bills, orders and parties, and inside the edit form for an item.
+Each entry: a plain action label, old → new values where they exist, whether the source was Voice
+or Manual, and the time. The Stock tab marks movements that came from a voice command.
 
 ---
 
