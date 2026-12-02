@@ -12,7 +12,6 @@ import PartiesScreen from './PartiesScreen';
 import PartyDetailScreen from './PartyDetailScreen';
 import ItemsScreen from './ItemsScreen';
 import StockScreen from './StockScreen';
-import { BackButton } from '../components/states';
 
 type Tab = 'home' | 'orders' | 'items' | 'stock' | 'parties';
 
@@ -50,10 +49,15 @@ function billBackLabel(from: Route): string {
   return 'Back to bills';
 }
 
+function orderBackLabel(from: Route): string {
+  return from.name === 'bill' ? 'Back to bill' : 'Back to orders';
+}
+
 export default function HomeScreen() {
   const { shop, logout } = useSession();
   const [route, setRoute] = useState<Route>({ name: 'tab', tab: 'home' });
   const [billBack, setBillBack] = useState<Route>({ name: 'tab', tab: 'home' });
+  const [orderBack, setOrderBack] = useState<Route>({ name: 'tab', tab: 'orders' });
   const [orderPrefill, setOrderPrefill] = useState<
     { type: 'customer' | 'supplier'; partyId: string; partyName: string } | undefined
   >(undefined);
@@ -68,6 +72,11 @@ export default function HomeScreen() {
   const openBill = (billId: string) => {
     setBillBack(route);
     setRoute({ name: 'bill', billId });
+  };
+
+  const openOrder = (orderId: string) => {
+    setOrderBack(route);
+    setRoute({ name: 'order', orderId });
   };
 
   const activeTab = route.name === 'tab' ? route.tab : null;
@@ -98,19 +107,7 @@ export default function HomeScreen() {
           </div>
         </header>
 
-        {route.name !== 'tab' ? (
-          <BackButton
-            onClick={() => {
-              if (route.name === 'bill') {
-                setRoute(billBack);
-                return;
-              }
-
-              openTab(route.name === 'party' ? 'parties' : 'orders');
-            }}
-            label={route.name === 'bill' ? billBackLabel(billBack) : route.name === 'party' ? 'Back to parties' : 'Back to orders'}
-          />
-        ) : (
+        {route.name === 'tab' ? (
           <nav className="flex gap-2 overflow-x-auto rounded-xl border border-border bg-card p-1">
             {TABS.map((entry) => (
               <button
@@ -127,7 +124,7 @@ export default function HomeScreen() {
               </button>
             ))}
           </nav>
-        )}
+        ) : null}
 
         {route.name === 'tab' && route.tab === 'home' ? (
           <>
@@ -144,7 +141,7 @@ export default function HomeScreen() {
           <OrdersScreen
             key={`orders-${refreshKey}`}
             {...(orderPrefill === undefined ? {} : { prefill: orderPrefill })}
-            onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
+            onOpenOrder={openOrder}
             onOpenBill={openBill}
           />
         ) : null}
@@ -153,7 +150,8 @@ export default function HomeScreen() {
           <OrderDetailScreen
             key={`order-${route.orderId}-${refreshKey}`}
             orderId={route.orderId}
-            onBack={() => openTab('orders')}
+            backLabel={orderBackLabel(orderBack)}
+            onBack={() => setRoute(orderBack)}
             onOpenBill={openBill}
           />
         ) : null}
@@ -162,8 +160,9 @@ export default function HomeScreen() {
           <BillDetailScreen
             key={`bill-${route.billId}-${refreshKey}`}
             billId={route.billId}
+            backLabel={billBackLabel(billBack)}
             onBack={() => setRoute(billBack)}
-            onOpenOrder={(orderId) => setRoute({ name: 'order', orderId })}
+            onOpenOrder={openOrder}
           />
         ) : null}
 

@@ -14,10 +14,12 @@ import {
 
 export default function OrderDetailScreen({
   orderId,
+  backLabel = 'Back to orders',
   onBack,
   onOpenBill,
 }: {
   orderId: string;
+  backLabel?: string;
   onBack: () => void;
   onOpenBill: (billId: string) => void;
 }) {
@@ -113,7 +115,7 @@ export default function OrderDetailScreen({
   if (order === null) {
     return (
       <div className="space-y-4">
-        <BackButton onClick={onBack} label="Back to orders" />
+        <BackButton onClick={onBack} label={backLabel} />
         <ErrorNote message={error} onRetry={() => void reload()} />
         <LoadingNote label="Loading order…" />
       </div>
@@ -123,7 +125,7 @@ export default function OrderDetailScreen({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackButton onClick={onBack} label="Back to orders" />
+        <BackButton onClick={onBack} label={backLabel} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondaryButtonClass} onClick={() => setEditing(true)} disabled={busy}>
             Edit

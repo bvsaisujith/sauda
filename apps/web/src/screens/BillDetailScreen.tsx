@@ -158,10 +158,12 @@ function PaymentForm({
 
 export default function BillDetailScreen({
   billId,
+  backLabel = 'Back to bills',
   onBack,
   onOpenOrder,
 }: {
   billId: string;
+  backLabel?: string;
   onBack: () => void;
   onOpenOrder: (orderId: string) => void;
 }) {
@@ -238,7 +240,7 @@ export default function BillDetailScreen({
   if (bill === null) {
     return (
       <div className="space-y-4">
-        <BackButton onClick={onBack} />
+        <BackButton onClick={onBack} label={backLabel} />
         <ErrorNote message={error} onRetry={() => void reload()} />
         <LoadingNote label="Loading bill…" />
       </div>
@@ -248,7 +250,7 @@ export default function BillDetailScreen({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackButton onClick={onBack} label="Back to bills" />
+        <BackButton onClick={onBack} label={backLabel} />
         <button
           type="button"
           className={secondaryButtonClass}
