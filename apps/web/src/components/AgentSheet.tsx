@@ -550,7 +550,8 @@ export default function AgentSheet({ onCommitted }: { onCommitted?: () => void }
           setDrag(null);
         }}
         style={drag === null ? undefined : { transform: `translate(${drag.dx}px, ${drag.dy}px)` }}
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring/40"
+        disabled={phase === 'committing'}
+        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
         aria-label={open ? 'Close voice commands' : 'Open voice commands'}
         aria-expanded={open}
       >
