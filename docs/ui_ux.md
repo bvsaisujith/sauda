@@ -18,8 +18,8 @@ Sauda is a voice-first stock, order and billing app for shop owners. Orders turn
 ### 1.1 Platforms
 | Platform | Navigation | Best for |
 |---|---|---|
-| Android app | Bottom bar (5 tabs) + floating mic button | Daily counter work: voice updates, new orders, payments |
-| Web dashboard | Left sidebar + top bar (search, mic) | Desk work: bulk edits, reports, settings, admin |
+| Android app (Capacitor) | Top tab bar (5 tabs) + floating mic button | Daily counter work: voice updates, new orders, payments |
+| Web app | Same screens in one centred column; top tab bar, theme switch, floating mic | Desk work and demos; the wider sidebar/admin layout is still **(proposed)** |
 
 ### 1.2 Android bottom bar (5 tabs)
 1. **Home** — summary, bills, and the "Speak. Check. Approve." explainer
@@ -28,12 +28,16 @@ Sauda is a voice-first stock, order and billing app for shop owners. Orders turn
 4. **Stock**
 5. **Parties** (suppliers and customers)
 
-A **floating mic button** sits above the bar on every screen.
+A **floating mic button** sits above the bar on every screen. The tabs are drawn as a segmented
+bar at the top of the content in the current build; moving them to a bottom bar is a layout change,
+not a behaviour change.
 
 Analytics is planned as a later tab; the demo keeps Items and Stock separate because that is how
 the owner works day to day.
 
-### 1.3 Web sidebar
+### 1.3 Web sidebar **(proposed)**
+The current web build uses the same single-column screens as the app, with a theme switch in the
+header. The wider desktop layout below is planned:
 1. Dashboard (= Home)
 2. Orders
 3. Stock
@@ -41,7 +45,7 @@ the owner works day to day.
 5. Analytics
 6. Settings → Shop Profile, Providers & Models, Users & Roles, Activity Log
 
-Top bar: global search, mic, theme toggle, profile menu.
+Planned top bar: global search, mic, theme toggle, profile menu.
 
 ### 1.4 Themes and colours
 Light and dark themes, using your palette. Font: Inter. Corner radius: 0.5rem. The header has a
